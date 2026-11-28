@@ -716,7 +716,7 @@ export function compilePine(options: PineCompileOptions): PineProgram {
   return {
     ok: true,
     meta,
-    run({ bars, timeframe, symbol, inputs, lowerBars, foreignBars, onLowerTimeframe, onForeignSymbol, onLog, debugBar, symbolInfo, live, visibleRange, securityProbeCache }: PineRunBars): PineRunResult {
+    run({ bars, timeframe, symbol, inputs, lowerBars, foreignBars, onLowerTimeframe, onForeignSymbol, onLog, debugBar, symbolInfo, live, liveChart, visibleRange, securityProbeCache }: PineRunBars): PineRunResult {
       const values: Record<string, unknown> = { ...compileInputs, ...(inputs ?? {}) };
       try {
         const result = executeRunner(runner, bars.map(barOf), {
@@ -725,6 +725,7 @@ export function compilePine(options: PineCompileOptions): PineProgram {
           timeframe: canonicalTimeframe(timeframe ?? ''),
           symbolInfo: symbolInfo as import('./runtime/context').ContextOptions['symbolInfo'],
           live,
+          liveChart,
           visibleRange,
           securityProbeCache,
           strategyInitialCapital: meta.initialCapital,

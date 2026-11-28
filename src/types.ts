@@ -281,6 +281,13 @@ export interface PineRunBars {
   symbolInfo?: Record<string, unknown>;
   /** True while the host streams live bars; the last bar may still be forming. */
   live?: boolean;
+  /**
+   * The bars come from a chart the host keeps live (it re-runs on every tick),
+   * even when this run itself is a full static pass. The last bar is then
+   * judged by its close time: still in the future means `barstate.isconfirmed`
+   * is false for it.
+   */
+  liveChart?: boolean;
   /** Input overrides for this run; they win over the compile-time values. */
   inputs?: Record<string, number | boolean | string>;
   /**

@@ -270,6 +270,12 @@ export interface ContextOptions {
   symbolInfo?: Partial<import('./builtins/syminfo').SymInfo>;
   /** True while the host streams live bars; the last bar may still be forming. */
   live?: boolean;
+  /**
+   * The bars come from a chart the host keeps live (it re-runs on every tick),
+   * even when this pass itself is static. The last bar is then judged by its
+   * close time: still in the future means `barstate.isconfirmed` is false.
+   */
+  liveChart?: boolean;
   /** Lower-timeframe bars keyed `<symbol>@<canonical timeframe>`. */
   lowerBars?: Record<string, readonly import('../data/types').Bar[]>;
   /** Foreign-symbol bars keyed `<symbol>@<canonical timeframe>`. */
@@ -390,8 +396,15 @@ export function createContext(
   let executeFn: (() => void) | null = null;
   let currentBarIndex = 0;
   let lastIndex = barsCount - 1;
-  // A live chart's last bar is still forming until its close time; history is closed.
-  const lastBarForming = options.live === true && builtins.time.get(0) + barMs > Date.now();
+  // A live chart's trailing bar is still forming until its close time; history
+  // is closed. Judge it from the host's last bar, read once per run: the series
+  // is empty while this context is built, so sampling `builtins.time` here
+  // yields na and every bar would look confirmed.
+  const lastBarForming = (): boolean => {
+    if (options.live !== true && options.liveChart !== true) return false;
+    if (!Number.isFinite(lastBarTime)) return false;
+    return lastBarTime + barMs > executionTimenow;
+  };
 
   const plots = new Map<number, PlotData>();
   const hlines: HlineData[] = [];
@@ -631,13 +644,16 @@ export function createContext(
     get barstate() {
       const onLast = currentBarIndex === lastIndex;
       const live = options.live === true;
+      const forming = lastBarForming();
+      // The last bar that has closed: the trailing one unless it is still forming.
+      const lastClosedIndex = Math.max(0, lastIndex - (forming ? 1 : 0));
       return {
         isfirst: currentBarIndex === 0,
         islast: onLast,
         ishistory: !live || !onLast,
         isrealtime: live && onLast,
-        isconfirmed: !onLast || !lastBarForming,
-        islastconfirmedhistory: onLast && !lastBarForming,
+        isconfirmed: !(onLast && forming),
+        islastconfirmedhistory: currentBarIndex === lastClosedIndex,
       };
     },
 
